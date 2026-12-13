@@ -1,5 +1,5 @@
 diff --git a/arch/arm/Kconfig b/arch/arm/Kconfig
-index e481254e36455..bfb1734e50bec 100644
+index b4ef6a27e8ceecdad451eead98ef7bdbaf18fadc..287972cfc6de99e7ebf4aaf9cc0b5a5537efaa12 100644
 --- a/arch/arm/Kconfig
 +++ b/arch/arm/Kconfig
 @@ -41,6 +41,7 @@ config ARM
@@ -19,39 +19,8 @@ index e481254e36455..bfb1734e50bec 100644
  	select HAVE_ARCH_KFENCE if MMU && !XIP_KERNEL
  	select HAVE_ARCH_KGDB if !CPU_ENDIAN_BE32 && MMU
  	select HAVE_ARCH_KASAN if MMU && !XIP_KERNEL
-diff --git a/arch/arm/mm/fault.c b/arch/arm/mm/fault.c
-index ed4330cc3f4e6..6c27ebd490938 100644
---- a/arch/arm/mm/fault.c
-+++ b/arch/arm/mm/fault.c
-@@ -190,7 +190,8 @@ __do_kernel_fault(struct mm_struct *mm, unsigned long addr, unsigned int fsr,
- 
- /*
-  * Something tried to access memory that isn't in our memory map..
-- * User mode accesses just cause a SIGSEGV
-+ * User mode accesses just cause a SIGSEGV. Ensure interrupts are enabled
-+ * for preempt RT.
-  */
- static void
- __do_user_fault(unsigned long addr, unsigned int fsr, unsigned int sig,
-@@ -198,6 +199,8 @@ __do_user_fault(unsigned long addr, unsigned int fsr, unsigned int sig,
- {
- 	struct task_struct *tsk = current;
- 
-+	local_irq_enable();
-+
- #ifdef CONFIG_DEBUG_USER
- 	if (((user_debug & UDBG_SEGV) && (sig == SIGSEGV)) ||
- 	    ((user_debug & UDBG_BUS)  && (sig == SIGBUS))) {
-@@ -268,6 +271,7 @@ do_kernel_address_page_fault(struct mm_struct *mm, unsigned long addr,
- 		 * should not be faulting in kernel space, which includes the
- 		 * vector/khelper page. Handle the branch predictor hardening
- 		 * while interrupts are still disabled, then send a SIGSEGV.
-+		 * Note that __do_user_fault() will enable interrupts.
- 		 */
- 		harden_branch_predictor();
- 		__do_user_fault(addr, fsr, SIGSEGV, SEGV_MAPERR, regs);
 diff --git a/arch/powerpc/Kconfig b/arch/powerpc/Kconfig
-index 9537a61ebae02..08c7f3dd26557 100644
+index 7b02fe19d26a973cfd482a3b339f670165670191..5330c917d3ace4634138f00a22f70baca76fb320 100644
 --- a/arch/powerpc/Kconfig
 +++ b/arch/powerpc/Kconfig
 @@ -172,6 +172,7 @@ config PPC
@@ -71,7 +40,7 @@ index 9537a61ebae02..08c7f3dd26557 100644
  	select HAVE_RETHOOK			if KPROBES
  	select HAVE_REGS_AND_STACK_ACCESS_API
 diff --git a/arch/powerpc/include/asm/stackprotector.h b/arch/powerpc/include/asm/stackprotector.h
-index 283c346478565..4727f40052ddd 100644
+index 283c346478565c22a6f49c7d3ca2af36cdf10841..4727f40052dddc2e413aeea6b11d8c46b859a5c5 100644
 --- a/arch/powerpc/include/asm/stackprotector.h
 +++ b/arch/powerpc/include/asm/stackprotector.h
 @@ -19,8 +19,13 @@
@@ -90,7 +59,7 @@ index 283c346478565..4727f40052ddd 100644
  #ifdef CONFIG_PPC64
  	get_paca()->canary = canary;
 diff --git a/arch/powerpc/kvm/Kconfig b/arch/powerpc/kvm/Kconfig
-index 2f2702c867f76..8e5a7bab208ab 100644
+index 2f2702c867f76934fbfe7b8f8f9a82cf8f9cb1a4..8e5a7bab208abd1e4a1f43a01e167a097c7c3ed6 100644
 --- a/arch/powerpc/kvm/Kconfig
 +++ b/arch/powerpc/kvm/Kconfig
 @@ -234,6 +234,7 @@ config KVM_E500MC
@@ -102,7 +71,7 @@ index 2f2702c867f76..8e5a7bab208ab 100644
  	select HAVE_KVM_IRQ_ROUTING
  	select HAVE_KVM_MSI
 diff --git a/arch/powerpc/platforms/pseries/Kconfig b/arch/powerpc/platforms/pseries/Kconfig
-index 3e042218d6cd8..68285dc51b632 100644
+index adc59d78d3ad511dc7784d785d273148a6b29791..df16b1e56d50de473ecfaa02951a400400a7810a 100644
 --- a/arch/powerpc/platforms/pseries/Kconfig
 +++ b/arch/powerpc/platforms/pseries/Kconfig
 @@ -2,6 +2,7 @@
@@ -114,7 +83,7 @@ index 3e042218d6cd8..68285dc51b632 100644
  	select MPIC
  	select OF_DYNAMIC
 diff --git a/arch/powerpc/platforms/pseries/iommu.c b/arch/powerpc/platforms/pseries/iommu.c
-index eec333dd2e598..0b952ad638f9c 100644
+index aad5200b7bc1cffe3029df8db8346f6fd1960fb7..9af1f6994dcdb8a3d39915eaab347bde43c9d231 100644
 --- a/arch/powerpc/platforms/pseries/iommu.c
 +++ b/arch/powerpc/platforms/pseries/iommu.c
 @@ -26,6 +26,7 @@
@@ -125,7 +94,7 @@ index eec333dd2e598..0b952ad638f9c 100644
  #include <asm/io.h>
  #include <asm/prom.h>
  #include <asm/rtas.h>
-@@ -245,7 +246,13 @@ static int tce_build_pSeriesLP(unsigned long liobn, long tcenum, long tceshift,
+@@ -247,7 +248,13 @@ static int tce_build_pSeriesLP(unsigned long liobn, long tcenum, long tceshift,
  	return ret;
  }
  
@@ -140,7 +109,7 @@ index eec333dd2e598..0b952ad638f9c 100644
  
  static int tce_buildmulti_pSeriesLP(struct iommu_table *tbl, long tcenum,
  				     long npages, unsigned long uaddr,
-@@ -268,9 +275,10 @@ static int tce_buildmulti_pSeriesLP(struct iommu_table *tbl, long tcenum,
+@@ -270,9 +277,10 @@ static int tce_buildmulti_pSeriesLP(struct iommu_table *tbl, long tcenum,
  		                           direction, attrs);
  	}
  
@@ -153,7 +122,7 @@ index eec333dd2e598..0b952ad638f9c 100644
  
  	/* This is safe to do since interrupts are off when we're called
  	 * from iommu_alloc{,_sg}()
-@@ -279,12 +287,12 @@ static int tce_buildmulti_pSeriesLP(struct iommu_table *tbl, long tcenum,
+@@ -281,12 +289,12 @@ static int tce_buildmulti_pSeriesLP(struct iommu_table *tbl, long tcenum,
  		tcep = (__be64 *)__get_free_page(GFP_ATOMIC);
  		/* If allocation fails, fall back to the loop implementation */
  		if (!tcep) {
@@ -168,7 +137,7 @@ index eec333dd2e598..0b952ad638f9c 100644
  	}
  
  	rpn = __pa(uaddr) >> tceshift;
-@@ -314,7 +322,7 @@ static int tce_buildmulti_pSeriesLP(struct iommu_table *tbl, long tcenum,
+@@ -316,7 +324,7 @@ static int tce_buildmulti_pSeriesLP(struct iommu_table *tbl, long tcenum,
  		tcenum += limit;
  	} while (npages > 0 && !rc);
  
@@ -177,7 +146,7 @@ index eec333dd2e598..0b952ad638f9c 100644
  
  	if (unlikely(rc == H_NOT_ENOUGH_RESOURCES)) {
  		ret = (int)rc;
-@@ -498,16 +506,17 @@ static int tce_setrange_multi_pSeriesLP(unsigned long start_pfn,
+@@ -500,16 +508,17 @@ static int tce_setrange_multi_pSeriesLP(unsigned long start_pfn,
  				DMA_BIDIRECTIONAL, 0);
  	}
  
@@ -199,7 +168,7 @@ index eec333dd2e598..0b952ad638f9c 100644
  	}
  
  	proto_tce = TCE_PCI_READ | TCE_PCI_WRITE;
-@@ -550,7 +559,7 @@ static int tce_setrange_multi_pSeriesLP(unsigned long start_pfn,
+@@ -552,7 +561,7 @@ static int tce_setrange_multi_pSeriesLP(unsigned long start_pfn,
  
  	/* error cleanup: caller will clear whole range */
  
@@ -209,7 +178,7 @@ index eec333dd2e598..0b952ad638f9c 100644
  }
  
 diff --git a/drivers/gpu/drm/i915/Kconfig b/drivers/gpu/drm/i915/Kconfig
-index 5e939004b6463..40a9234e6e5dc 100644
+index 5e939004b6463c314b1519c937cf8a62a35df2d6..40a9234e6e5dc6c92e5c6002f314b6147f658878 100644
 --- a/drivers/gpu/drm/i915/Kconfig
 +++ b/drivers/gpu/drm/i915/Kconfig
 @@ -3,7 +3,6 @@ config DRM_I915
@@ -221,7 +190,7 @@ index 5e939004b6463..40a9234e6e5dc 100644
  	select INTERVAL_TREE
  	# we need shmfs for the swappable backing store, and in particular
 diff --git a/drivers/gpu/drm/i915/display/intel_crtc.c b/drivers/gpu/drm/i915/display/intel_crtc.c
-index a187db6df2d36..dbdc4d9b2a33c 100644
+index a187db6df2d36ec7dbbba56fe7aa4e9f9b92751c..dbdc4d9b2a33c19f1cf25713bcad9d135557b7e0 100644
 --- a/drivers/gpu/drm/i915/display/intel_crtc.c
 +++ b/drivers/gpu/drm/i915/display/intel_crtc.c
 @@ -562,7 +562,8 @@ void intel_pipe_update_start(struct intel_atomic_state *state,
@@ -255,10 +224,10 @@ index a187db6df2d36..dbdc4d9b2a33c 100644
  	if (intel_vgpu_active(dev_priv))
  		goto out;
 diff --git a/drivers/gpu/drm/i915/display/intel_cursor.c b/drivers/gpu/drm/i915/display/intel_cursor.c
-index d4d181f9dca5f..58f2f074aff20 100644
+index c83cfb6b763a504d3280ea7cf9fedaee0705d192..847ce75155674c46b34662c3cbdac0dfaa0ff10c 100644
 --- a/drivers/gpu/drm/i915/display/intel_cursor.c
 +++ b/drivers/gpu/drm/i915/display/intel_cursor.c
-@@ -919,13 +919,15 @@ intel_legacy_cursor_update(struct drm_plane *_plane,
+@@ -922,13 +922,15 @@ intel_legacy_cursor_update(struct drm_plane *_plane,
  		 */
  		intel_psr_wait_for_idle_locked(crtc_state);
  
@@ -276,7 +245,7 @@ index d4d181f9dca5f..58f2f074aff20 100644
  	}
  
  	if (new_plane_state->uapi.visible) {
-@@ -935,7 +937,8 @@ intel_legacy_cursor_update(struct drm_plane *_plane,
+@@ -938,7 +940,8 @@ intel_legacy_cursor_update(struct drm_plane *_plane,
  		intel_plane_disable_arm(NULL, plane, crtc_state);
  	}
  
@@ -287,7 +256,7 @@ index d4d181f9dca5f..58f2f074aff20 100644
  	intel_psr_unlock(crtc_state);
  
 diff --git a/drivers/gpu/drm/i915/display/intel_display_trace.h b/drivers/gpu/drm/i915/display/intel_display_trace.h
-index 27ebc32cb61a5..a519d94700c36 100644
+index 27ebc32cb61a5c9b938a93155c3199f9745b8a74..a519d94700c36d442fe7ec81bd328568e43c74f3 100644
 --- a/drivers/gpu/drm/i915/display/intel_display_trace.h
 +++ b/drivers/gpu/drm/i915/display/intel_display_trace.h
 @@ -13,6 +13,10 @@
@@ -302,7 +271,7 @@ index 27ebc32cb61a5..a519d94700c36 100644
  #include <linux/string_helpers.h>
  #include <linux/types.h>
 diff --git a/drivers/gpu/drm/i915/display/intel_vblank.c b/drivers/gpu/drm/i915/display/intel_vblank.c
-index c15234c1d96e7..590a079f926b2 100644
+index c15234c1d96e721cec56e9cef33965379c96a04f..590a079f926b25814fd80dde4fb1f7d95b16ecb2 100644
 --- a/drivers/gpu/drm/i915/display/intel_vblank.c
 +++ b/drivers/gpu/drm/i915/display/intel_vblank.c
 @@ -315,6 +315,20 @@ static void intel_vblank_section_exit(struct intel_display *display)
@@ -405,7 +374,7 @@ index c15234c1d96e7..590a079f926b2 100644
  
  	finish_wait(wq, &wait);
 diff --git a/drivers/gpu/drm/i915/gt/intel_engine_cs.c b/drivers/gpu/drm/i915/gt/intel_engine_cs.c
-index ce8cdd517daa1..64d5981378168 100644
+index ce8cdd517daa1efa2ce2fd5c615a04ffdcebf70e..64d5981378168aed2c021cea6c6f097d226fbce6 100644
 --- a/drivers/gpu/drm/i915/gt/intel_engine_cs.c
 +++ b/drivers/gpu/drm/i915/gt/intel_engine_cs.c
 @@ -1609,7 +1609,7 @@ u64 intel_engine_get_last_batch_head(const struct intel_engine_cs *engine)
@@ -418,7 +387,7 @@ index ce8cdd517daa1..64d5981378168 100644
  
  	/*
 diff --git a/drivers/gpu/drm/i915/gt/intel_execlists_submission.c b/drivers/gpu/drm/i915/gt/intel_execlists_submission.c
-index 7f389cb0bde44..607c9a7b3a0a6 100644
+index e2fc1b1f09794ff618c622b69e3355e369ddce0f..9ba2b82bdb83143ee877e3144970bfc24878173f 100644
 --- a/drivers/gpu/drm/i915/gt/intel_execlists_submission.c
 +++ b/drivers/gpu/drm/i915/gt/intel_execlists_submission.c
 @@ -1298,7 +1298,7 @@ static void execlists_dequeue(struct intel_engine_cs *engine)
@@ -481,7 +450,7 @@ index 7f389cb0bde44..607c9a7b3a0a6 100644
  	}
  
 diff --git a/drivers/gpu/drm/i915/gt/uc/intel_guc.h b/drivers/gpu/drm/i915/gt/uc/intel_guc.h
-index 053780f562c1a..b25fa8f4dc4bd 100644
+index 053780f562c1af9e841f9786ebccf51ae27702a6..b25fa8f4dc4bde04a14cfca1baa4195cb321312f 100644
 --- a/drivers/gpu/drm/i915/gt/uc/intel_guc.h
 +++ b/drivers/gpu/drm/i915/gt/uc/intel_guc.h
 @@ -362,7 +362,7 @@ static inline int intel_guc_send_busy_loop(struct intel_guc *guc,
@@ -494,7 +463,7 @@ index 053780f562c1a..b25fa8f4dc4bd 100644
  	/*
  	 * FIXME: Have caller pass in if we are in an atomic context to avoid
 diff --git a/drivers/gpu/drm/i915/i915_request.c b/drivers/gpu/drm/i915/i915_request.c
-index b9a2b2194c8ff..e24798e4b44ea 100644
+index b9a2b2194c8ff05870d66ab618c6935d693beac6..e24798e4b44eaad9f2eefc6f57a096f86aa85490 100644
 --- a/drivers/gpu/drm/i915/i915_request.c
 +++ b/drivers/gpu/drm/i915/i915_request.c
 @@ -608,7 +608,6 @@ bool __i915_request_submit(struct i915_request *request)
@@ -514,7 +483,7 @@ index b9a2b2194c8ff..e24798e4b44ea 100644
  
  	/*
 diff --git a/drivers/gpu/drm/i915/i915_trace.h b/drivers/gpu/drm/i915/i915_trace.h
-index 7ed41ce9b7085..6b87ef6005c69 100644
+index 7ed41ce9b7085f567361c1294a37374bd7230eae..6b87ef6005c6958f6de33d7dd909087ac90e2b4e 100644
 --- a/drivers/gpu/drm/i915/i915_trace.h
 +++ b/drivers/gpu/drm/i915/i915_trace.h
 @@ -6,6 +6,10 @@
@@ -529,7 +498,7 @@ index 7ed41ce9b7085..6b87ef6005c69 100644
  #include <linux/types.h>
  #include <linux/tracepoint.h>
 diff --git a/drivers/gpu/drm/i915/intel_uncore_trace.h b/drivers/gpu/drm/i915/intel_uncore_trace.h
-index f13ff71edf2db..3c67e267fb602 100644
+index f13ff71edf2db85cb234fbde88979573b2c59005..3c67e267fb602d86f7cdcc4a0850b0297ecdc7b7 100644
 --- a/drivers/gpu/drm/i915/intel_uncore_trace.h
 +++ b/drivers/gpu/drm/i915/intel_uncore_trace.h
 @@ -7,6 +7,10 @@
@@ -544,10 +513,10 @@ index f13ff71edf2db..3c67e267fb602 100644
  
  #include <linux/types.h>
 diff --git a/drivers/tty/serial/8250/8250.h b/drivers/tty/serial/8250/8250.h
-index 2d4f15df18f7f..eaea6880cde12 100644
+index e1feed8b4d510f0069bf0ba88ea3d20827316277..13a9173d6b93225c992a45cdffaa79a8a83ab4a4 100644
 --- a/drivers/tty/serial/8250/8250.h
 +++ b/drivers/tty/serial/8250/8250.h
-@@ -186,7 +186,9 @@ static unsigned int __maybe_unused serial_icr_read(struct uart_8250_port *up,
+@@ -187,7 +187,9 @@ static unsigned int __maybe_unused serial_icr_read(struct uart_8250_port *up,
  
  void serial8250_clear_fifos(struct uart_8250_port *p);
  void serial8250_clear_and_reinit_fifos(struct uart_8250_port *p);
@@ -555,11 +524,11 @@ index 2d4f15df18f7f..eaea6880cde12 100644
 +void serial8250_fifo_wait_for_lsr_thre(struct uart_8250_port *up,
 +				       struct nbcon_write_context *wctxt,
 +				       unsigned int count);
+ void serial8250_wait_for_xmitr(struct uart_8250_port *up, int bits);
  
  void serial8250_rpm_get(struct uart_8250_port *p);
- void serial8250_rpm_put(struct uart_8250_port *p);
 diff --git a/drivers/tty/serial/8250/8250_core.c b/drivers/tty/serial/8250/8250_core.c
-index bfa421ab32536..a820f5cda7e70 100644
+index e8363c8e0f6127cd4c1d69e8094ca0386fc9156f..3074d388f17410d6752a4a38973670a3a6556183 100644
 --- a/drivers/tty/serial/8250/8250_core.c
 +++ b/drivers/tty/serial/8250/8250_core.c
 @@ -386,12 +386,34 @@ void __init serial8250_register_ports(struct uart_driver *drv, struct device *de
@@ -619,7 +588,7 @@ index bfa421ab32536..a820f5cda7e70 100644
  	.data		= &serial8250_reg,
  };
 diff --git a/drivers/tty/serial/8250/8250_dw.c b/drivers/tty/serial/8250/8250_dw.c
-index 4103178725e39..221f6d4d7249f 100644
+index 7a000836354397d8703eda737d3641d7243fe9d7..0e9302bf8cb26a8fefee0fc2dfd86809a3b26816 100644
 --- a/drivers/tty/serial/8250/8250_dw.c
 +++ b/drivers/tty/serial/8250/8250_dw.c
 @@ -182,7 +182,7 @@ static int dw8250_idle_enter(struct uart_port *p)
@@ -632,10 +601,10 @@ index 4103178725e39..221f6d4d7249f 100644
  
  	serial_port_out(p, UART_MCR, up->mcr | UART_MCR_LOOP);
 diff --git a/drivers/tty/serial/8250/8250_port.c b/drivers/tty/serial/8250/8250_port.c
-index 0c633639f7657..6b927038b9d13 100644
+index 4f50e83254f871408fa59e285bfe65d47ee6bf2e..a44d526e8a6f7ffa2c72c3447c8a11820b8a5eb2 100644
 --- a/drivers/tty/serial/8250/8250_port.c
 +++ b/drivers/tty/serial/8250/8250_port.c
-@@ -708,7 +708,12 @@ static void serial8250_clear_interrupts(struct uart_port *port)
+@@ -710,7 +710,12 @@ static void serial8250_clear_interrupts(struct uart_port *port)
  	serial_port_in(port, UART_MSR);
  }
  
@@ -649,7 +618,7 @@ index 0c633639f7657..6b927038b9d13 100644
  {
  	if (up->capabilities & UART_CAP_UUE)
  		serial_out(up, UART_IER, UART_IER_UUE);
-@@ -716,6 +721,14 @@ static void serial8250_clear_IER(struct uart_8250_port *up)
+@@ -718,6 +723,14 @@ static void serial8250_clear_IER(struct uart_8250_port *up)
  		serial_out(up, UART_IER, 0);
  }
  
@@ -664,7 +633,7 @@ index 0c633639f7657..6b927038b9d13 100644
  /*
   * This is a quickie test to see how big the FIFO is.
   * It doesn't work at all the time, more's the pity.
-@@ -1288,9 +1301,6 @@ void serial8250_em485_stop_tx(struct uart_8250_port *p, bool toggle_ier)
+@@ -1290,9 +1303,6 @@ void serial8250_em485_stop_tx(struct uart_8250_port *p, bool toggle_ier)
  {
  	unsigned char mcr = serial8250_in_MCR(p);
  
@@ -674,7 +643,7 @@ index 0c633639f7657..6b927038b9d13 100644
  	if (p->port.rs485.flags & SER_RS485_RTS_AFTER_SEND)
  		mcr |= UART_MCR_RTS;
  	else
-@@ -1306,6 +1316,16 @@ void serial8250_em485_stop_tx(struct uart_8250_port *p, bool toggle_ier)
+@@ -1308,6 +1318,16 @@ void serial8250_em485_stop_tx(struct uart_8250_port *p, bool toggle_ier)
  		serial8250_clear_and_reinit_fifos(p);
  
  		if (toggle_ier) {
@@ -691,7 +660,7 @@ index 0c633639f7657..6b927038b9d13 100644
  			p->ier |= UART_IER_RLSI | UART_IER_RDI;
  			serial_port_out(&p->port, UART_IER, p->ier);
  		}
-@@ -3202,11 +3222,22 @@ void serial8250_set_defaults(struct uart_8250_port *up)
+@@ -3224,11 +3244,22 @@ void serial8250_set_defaults(struct uart_8250_port *up)
  }
  EXPORT_SYMBOL_GPL(serial8250_set_defaults);
  
@@ -715,7 +684,7 @@ index 0c633639f7657..6b927038b9d13 100644
  		if (wait_for_lsr(up, UART_LSR_THRE))
  			return;
  	}
-@@ -3217,7 +3248,11 @@ EXPORT_SYMBOL_NS_GPL(serial8250_fifo_wait_for_lsr_thre, "SERIAL_8250");
+@@ -3239,7 +3270,11 @@ EXPORT_SYMBOL_NS_GPL(serial8250_fifo_wait_for_lsr_thre, "SERIAL_8250");
  
  static void serial8250_console_putchar(struct uart_port *port, unsigned char ch)
  {
@@ -727,7 +696,7 @@ index 0c633639f7657..6b927038b9d13 100644
  }
  
  static void serial8250_console_wait_putchar(struct uart_port *port, unsigned char ch)
-@@ -3261,20 +3296,29 @@ static void serial8250_console_restore(struct uart_8250_port *up)
+@@ -3283,20 +3318,29 @@ static void serial8250_console_restore(struct uart_8250_port *up)
   * to get empty.
   */
  static void serial8250_console_fifo_write(struct uart_8250_port *up,
@@ -760,7 +729,7 @@ index 0c633639f7657..6b927038b9d13 100644
  			if (*s == '\n' && !cr_sent) {
  				serial8250_console_putchar(port, '\r');
  				cr_sent = true;
-@@ -3282,6 +3326,8 @@ static void serial8250_console_fifo_write(struct uart_8250_port *up,
+@@ -3304,6 +3348,8 @@ static void serial8250_console_fifo_write(struct uart_8250_port *up,
  				serial8250_console_putchar(port, *s++);
  				cr_sent = false;
  			}
@@ -769,7 +738,7 @@ index 0c633639f7657..6b927038b9d13 100644
  		}
  		tx_count = i;
  	}
-@@ -3290,39 +3336,57 @@ static void serial8250_console_fifo_write(struct uart_8250_port *up,
+@@ -3312,39 +3358,57 @@ static void serial8250_console_fifo_write(struct uart_8250_port *up,
  	 * Allow timeout for each byte written since the caller will only wait
  	 * for UART_LSR_BOTH_EMPTY using the timeout of a single character
  	 */
@@ -802,11 +771,11 @@ index 0c633639f7657..6b927038b9d13 100644
  /*
 - *	Print a string to the serial port trying not to disturb
 - *	any possible real use of the port...
+- *
+- *	The console_lock must be held when we get here.
 + * Print a string to the serial port trying not to disturb
 + * any possible real use of the port...
   *
-- *	The console_lock must be held when we get here.
-- *
 - *	Doing runtime PM is really a bad idea for the kernel console.
 - *	Thus, we assume the function is called when device is powered up.
 + * Doing runtime PM is really a bad idea for the kernel console.
@@ -823,11 +792,11 @@ index 0c633639f7657..6b927038b9d13 100644
 -	unsigned long flags;
 -	unsigned int ier, use_fifo;
 -	int locked = 1;
+-
+-	touch_nmi_watchdog();
 +	unsigned int ier;
 +	bool use_fifo;
  
--	touch_nmi_watchdog();
--
 -	if (oops_in_progress)
 -		locked = uart_port_trylock_irqsave(port, &flags);
 -	else
@@ -847,7 +816,7 @@ index 0c633639f7657..6b927038b9d13 100644
  
  	/* check scratch reg to see if port powered off during system sleep */
  	if (up->canary && (up->canary != serial_port_in(port, UART_SCR))) {
-@@ -3336,6 +3400,18 @@ void serial8250_console_write(struct uart_8250_port *up, const char *s,
+@@ -3358,6 +3422,18 @@ void serial8250_console_write(struct uart_8250_port *up, const char *s,
  		mdelay(port->rs485.delay_rts_before_send);
  	}
  
@@ -866,9 +835,9 @@ index 0c633639f7657..6b927038b9d13 100644
  	use_fifo = (up->capabilities & UART_CAP_FIFO) &&
  		/*
  		 * BCM283x requires to check the fifo
-@@ -3356,10 +3432,23 @@ void serial8250_console_write(struct uart_8250_port *up, const char *s,
+@@ -3378,10 +3454,23 @@ void serial8250_console_write(struct uart_8250_port *up, const char *s,
  		 */
- 		!(up->port.flags & UPF_CONS_FLOW);
+ 		!uart_console_hwflow_active(&up->port);
  
 +	nbcon_exit_unsafe(wctxt);
 +
@@ -892,7 +861,7 @@ index 0c633639f7657..6b927038b9d13 100644
  
  	/*
  	 *	Finally, wait for transmitter to become empty
-@@ -3382,11 +3471,18 @@ void serial8250_console_write(struct uart_8250_port *up, const char *s,
+@@ -3404,11 +3493,18 @@ void serial8250_console_write(struct uart_8250_port *up, const char *s,
  	 *	call it if we have saved something in the saved flags
  	 *	while processing with interrupts off.
  	 */
@@ -915,7 +884,7 @@ index 0c633639f7657..6b927038b9d13 100644
  }
  
  static unsigned int probe_baud(struct uart_port *port)
-@@ -3404,8 +3500,24 @@ static unsigned int probe_baud(struct uart_port *port)
+@@ -3426,8 +3522,24 @@ static unsigned int probe_baud(struct uart_port *port)
  	return (port->uartclk / 16) / quot;
  }
  
@@ -940,7 +909,7 @@ index 0c633639f7657..6b927038b9d13 100644
  	int baud = 9600;
  	int bits = 8;
  	int parity = 'n';
-@@ -3415,6 +3527,9 @@ int serial8250_console_setup(struct uart_port *port, char *options, bool probe)
+@@ -3437,6 +3549,9 @@ int serial8250_console_setup(struct uart_port *port, char *options, bool probe)
  	if (!port->iobase && !port->membase)
  		return -ENODEV;
  
@@ -951,7 +920,7 @@ index 0c633639f7657..6b927038b9d13 100644
  		uart_parse_options(options, &baud, &parity, &bits, &flow);
  	else if (probe)
 diff --git a/include/linux/serial_8250.h b/include/linux/serial_8250.h
-index a95b2d143d248..03b17423fc5af 100644
+index a95b2d143d24899b1efd27e08a6a53ae5bb8db11..03b17423fc5af6f05fd534a199d550d018053c5e 100644
 --- a/include/linux/serial_8250.h
 +++ b/include/linux/serial_8250.h
 @@ -150,8 +150,17 @@ struct uart_8250_port {
@@ -984,7 +953,7 @@ index a95b2d143d248..03b17423fc5af 100644
  int serial8250_console_exit(struct uart_port *port);
  
 diff --git a/kernel/ksysfs.c b/kernel/ksysfs.c
-index eefb67d9883c2..20ac8a5ac27d7 100644
+index eefb67d9883c2ca876023d75bb752b26a93a839b..20ac8a5ac27d78e4e4756a4727d7595d4344fb48 100644
 --- a/kernel/ksysfs.c
 +++ b/kernel/ksysfs.c
 @@ -188,6 +188,15 @@ KERNEL_ATTR_RO(crash_elfcorehdr_size);
@@ -1015,8 +984,8 @@ index eefb67d9883c2..20ac8a5ac27d7 100644
  };
 diff --git a/localversion-rt b/localversion-rt
 new file mode 100644
-index 0000000000000..8fc605d806670
+index 0000000000000000000000000000000000000000..d79dde624aaacc9935e342044b8baacd54a77d26
 --- /dev/null
 +++ b/localversion-rt
 @@ -0,0 +1 @@
-+-rt6
++-rt10
