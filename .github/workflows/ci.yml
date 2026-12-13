@@ -3,7 +3,10 @@
 
 name: CI
 
-on: [push]
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
 
 env:
   OTP_VERSION: 29.1.2
@@ -11,12 +14,11 @@ env:
   NERVES_BOOTSTRAP_VERSION: 1.17.4
 
 permissions:
-  id-token: write
   contents: read
 
 jobs:
   get-br-dependencies:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: fhunleth/actions-nerves2-package@v0
@@ -26,14 +28,14 @@ jobs:
           otp-version: ${{ env.OTP_VERSION }}
           elixir-version: ${{ env.ELIXIR_VERSION }}
           nerves-bootstrap-version: ${{ env.NERVES_BOOTSTRAP_VERSION }}
-          push-to-download-site: true
-          download-site-bucket-uri: ${{ vars.DOWNLOAD_SITE_BUCKET_URI }}
-          aws-role: ${{ secrets.AWS_ROLE }}
-          aws-region: ${{ vars.AWS_REGION }}
   build-package:
     needs: [get-br-dependencies]
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/checkout@v7
       - uses: fhunleth/actions-nerves2-package@v0
       - name: Build Nerves package
@@ -46,7 +48,7 @@ jobs:
   deploy-package:
     needs: [build-package]
     if: github.ref_type == 'tag'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
@@ -56,3 +58,7 @@ jobs:
         uses: ./.actions/deploy-package
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "${{ github.ref_name }}" --draft=false

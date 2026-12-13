@@ -12,6 +12,16 @@ follows:
    releases, and Linux kernel updates. They're also made to fix bugs and add
    features to the build infrastructure.
 
+## v1.35.8
+
+* Changes
+  * Build and publish release artifacts automatically via GitHub Actions on
+    version tags
+  * Add exFAT support and dm-verity
+  * Build virtio GPU and Intel drivers as modules
+  * Remove Docker support
+  * Make disk GUID configurable
+
 ## v1.35.2
 
 * Changes
