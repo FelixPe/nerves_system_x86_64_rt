@@ -12,6 +12,15 @@ follows:
    releases, and Linux kernel updates. They're also made to fix bugs and add
    features to the build infrastructure.
 
+## v1.35.10
+
+* Changes
+  * Commit `checksum.exs` so git dependencies can verify the downloaded
+    artifact (`artifact_checksum: true`) with Nerves 2.0.0-pre.9 and later
+  * Document the release process
+  * Drop Buildroot patches for libaio (codeberg site) and pcsc-lite 2.5.2;
+    both are included in Buildroot 2026.11
+
 ## v1.35.9
 
 * Package updates

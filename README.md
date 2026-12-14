@@ -314,3 +314,37 @@ file location by setting the environment variable
 `NERVES_PROVISIONING=/path/to/provisioning.conf`. The default provisioning.conf
 will set the `nerves_serial_number`, if you override the location to this file,
 you will be responsible for setting this yourself.
+
+## Releasing
+
+This system sets `artifact_checksum: true`, so Nerves verifies every downloaded
+artifact against `checksum.exs` in the package root. Projects depend on this
+repository through git, so `checksum.exs` must be committed and included in the
+tagged commit; otherwise artifact resolution fails with `No checksum for ...`.
+
+Nerves excludes `checksum.exs` from the source fingerprint, so adding it does not
+change the artifact name. That allows the artifact to be built before the
+checksum is committed and tagged:
+
+```sh
+# 1. Bump VERSION, update CHANGELOG.md and commit.
+
+# 2. Build the artifact locally. The archive is written to
+#    ~/.nerves/dl/nerves_system_x86_64_rt-<version>/.
+MIX_TARGET=target mix nerves.artifact.build nerves_system_x86_64_rt
+
+# 3. Generate checksum.exs from the locally cached archive. The file is
+#    replaced, not merged, so it only lists the current release.
+MIX_TARGET=target mix nerves.artifact.checksum
+
+# 4. Commit checksum.exs, then tag that commit and push it.
+git add checksum.exs && git commit -m "checksum.exs for v<version>"
+git tag v<version> && git push origin main v<version>
+
+# 5. Publish exactly the archive that was checksummed.
+gh release create v<version> \
+  ~/.nerves/dl/nerves_system_x86_64_rt-<version>/nerves_system_x86_64_rt-portable-<version>-<hash>.tar.gz
+```
+
+Never rebuild or replace a published archive: its checksum would no longer match
+the tagged `checksum.exs`. Publish a new version instead.
